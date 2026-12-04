@@ -162,7 +162,7 @@ function getPathList(workspaceFolder) {
 	}
 
 	// create file object for each resolved path
-	workspace.findFiles(include, exclude, 100).then(
+	workspace.findFiles(include, exclude, 200).then(
 		(data) => {
 			data.forEach((uri) => {
 				createFileObject(uri);
@@ -222,6 +222,7 @@ function parseData(fileObj) {
 	fileObj.stylesheets = [];
 	const file = fileObj.data;
 	let regex = /(class|id|rel=["'].*(stylesheet).*["'].+href)=["']([^"']+)["']/gi;
+	let regexWithout = /[!{}.,<>=|&0\'\?\-\[\]\r\n]/;
 	let match;
 	let selector;
 
@@ -229,6 +230,19 @@ function parseData(fileObj) {
 		if (match[1] === 'class') {
 			let matchArr = match[3].split(' ');
 			for (let index in matchArr) {
+				/**
+				  support class/id in vue template
+				  :class="{ ti_tl_desc_long: isPension }"
+				 	:class="{
+							ti_fee_origin: discountFee(
+									item.rate,
+									section.discountType === 'renGou' ? renGouDiscount : undefined
+							)
+					}"
+				 */
+				if (!matchArr[index] || matchArr[index].length === 0 || regexWithout.test(matchArr[index])) {
+					continue;
+				}
 				selector = '.' + matchArr[index];
 				setFileObjectSelectors(fileObj, selector);
 			}
@@ -282,7 +296,7 @@ function registerItemProvider(languageFilter) {
 	const providerFunction = {
 		provideCompletionItems: (document, position, token, context) => {
 			// check if provider was invoked by trigger character || document is minified
-			if ((triggerCharsBool && context.triggerKind != 1) || position.character > 100) return;
+			if ((triggerCharsBool && context.triggerKind != 1 && context.triggerKind != 0) || position.character > 100) return;
 
 			// check if cursor position is not within property line
 			const start = new Position(position.line, 0);
@@ -359,7 +373,7 @@ function registerProviders() {
 	// set file types to provide completions to
 	const languageFilter = {
 		scheme: 'file',
-		pattern: '**/*.{css,scss,less,sass,styl}'
+		pattern: '**/*.{vue,html,css,scss,less,sass,styl}'
 	};
 	registerItemProvider(languageFilter);
 	registerHoverProvider(languageFilter);
